@@ -1,5 +1,5 @@
 import json
-from collections import defaultdict, Counter
+from collections import Counter
 
 DATA_FILE = 'library_data.json'
 
@@ -13,16 +13,35 @@ def load_data():
         return {'books': {}, 'borrowed': {}, 'stats': {}}
 
 def save_data(data):
-    with open(DATA_FILE, 'w') as f:
-        json.dump(data, f, indent=4)
+    try:
+        with open(DATA_FILE, 'w') as f:
+            json.dump(data, f, indent=4)
+    except IOError as e:
+        print(f"Error saving data: {e}")
 
 # ---------------------- Core Functions ----------------------
 
 def add_book(data):
-    book_id = input("Enter Book ID: ")
-    title = input("Enter Book Title: ")
-    author = input("Enter Author: ")
-    quantity = int(input("Enter Quantity: "))
+    book_id = input("Enter Book ID: ").strip()
+    if not book_id:
+        print("Book ID cannot be empty.\n")
+        return
+
+    if book_id in data['books']:
+        print(f"Book ID '{book_id}' already exists. Use a different ID.\n")
+        return
+
+    title = input("Enter Book Title: ").strip()
+    author = input("Enter Author: ").strip()
+
+    try:
+        quantity = int(input("Enter Quantity: "))
+        if quantity < 1:
+            print("Quantity must be at least 1.\n")
+            return
+    except ValueError:
+        print("Invalid quantity. Please enter a number.\n")
+        return
 
     data['books'][book_id] = {
         'title': title,
@@ -67,7 +86,11 @@ def return_book(data):
 
     if user in data['borrowed'] and book_id in data['borrowed'][user]:
         data['borrowed'][user].remove(book_id)
-        data['books'][book_id]['available'] += 1
+        if not data['borrowed'][user]:
+            del data['borrowed'][user]
+        if book_id in data['books']:
+            book = data['books'][book_id]
+            book['available'] = min(book['available'] + 1, book['quantity'])
         save_data(data)
         print("Book returned.\n")
     else:
